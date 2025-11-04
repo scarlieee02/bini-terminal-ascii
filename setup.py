@@ -9,11 +9,11 @@ setup(
     name="bini-terminal-media-player",
     version="1.0.0",
     author="scarlieee02",
-    author_email="your.email@example.com",
+    author_email="akari192168@gmail.com",
     description="Play videos and images as ASCII art in your terminal",
     long_description=long_description,
     long_description_content_type="text/markdown",
-    url="https://github.com/yourusername/terminal-media-player",
+    url="https://github.com/scarlieee02/bini-terminal-media-player",
     packages=find_packages(),
     classifiers=[
         "Development Status :: 4 - Beta",
@@ -42,7 +42,7 @@ setup(
     },
     keywords="terminal ascii video image media player",
     project_urls={
-        "Bug Reports": "https://github.com/yourusername/terminal-media-player/issues",
-        "Source": "https://github.com/yourusername/terminal-media-player",
+        "Bug Reports": "https://github.com/scarlieee02/terminal-media-player/issues",
+        "Source": "https://github.com/scarlieee02/terminal-media-player",
     },
 )

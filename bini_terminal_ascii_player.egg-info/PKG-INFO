@@ -1,8 +1,8 @@
 Metadata-Version: 2.4
 Name: bini-terminal-ascii-player
-Version: 1.0.5
+Version: 1.0.8
 Summary: Play videos and images as full screen ASCII art in your terminal
-Home-page: https://github.com/yourusername/terminal-media-player
+Home-page: https://github.com/scarlieee02/bini-terminal-media-player
 Author: scarlieee02
 Author-email: scarlieee02 <akari192168@gmail.com>
 Keywords: terminal,ascii,video,image,media,player,fullscreen
