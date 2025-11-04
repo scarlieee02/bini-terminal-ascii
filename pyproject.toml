@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "bini-terminal-ascii-player"
-version = "1.0.8"
+version = "1.0.9"
 authors = [
     {name = "scarlieee02", email = "akari192168@gmail.com"},
 ]

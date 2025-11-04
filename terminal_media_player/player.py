@@ -429,7 +429,224 @@ class AdaptiveFullScreenColorPlayer:
             print(f"\nFinished! Average FPS: {actual_fps:.1f}")
         
         return True
-
+class WebcamASCIICapture:
+    def __init__(self, color_mode=True):
+        self.color_mode = color_mode
+        self.chars = "@%#*+=-:. "
+        self.playing = False
+        self.precompute_char_mapping()
+        self.get_terminal_size()
+    
+    def get_terminal_size(self):
+        """Get current terminal dimensions"""
+        try:
+            size = shutil.get_terminal_size()
+            self.terminal_width = size.columns
+            self.terminal_height = size.lines - 4
+        except:
+            self.terminal_width = 80
+            self.terminal_height = 30
+    
+    def clear_screen(self):
+        """Clear entire screen"""
+        os.system('cls' if os.name == 'nt' else 'clear')
+    
+    def precompute_char_mapping(self):
+        """Precompute character mappings for speed"""
+        self.char_map = {}
+        for pixel_value in range(256):
+            scale = len(self.chars) - 1
+            char_index = min(int(pixel_value / 255 * scale), scale)
+            self.char_map[pixel_value] = self.chars[char_index]
+    
+    def rgb_to_ansi(self, r, g, b):
+        """Convert RGB to ANSI color code"""
+        if not self.color_mode:
+            return ""
+        return f"\033[38;2;{r};{g};{b}m"
+    
+    def reset_color(self):
+        """Reset ANSI color"""
+        return "\033[0m" if self.color_mode else ""
+    
+    def frame_to_ascii(self, frame, width=None):
+        """Convert webcam frame to ASCII art"""
+        if width is None:
+            width = self.terminal_width
+        
+        try:
+            original_height, original_width = frame.shape[:2]
+            aspect_ratio = original_height / original_width
+            
+            target_width = width
+            target_height = int(target_width * aspect_ratio * 0.5)
+            
+            if target_height > self.terminal_height:
+                target_height = self.terminal_height
+                target_width = int(target_height / aspect_ratio / 0.5)
+            
+            # Resize frame
+            frame_resized = cv2.resize(frame, (target_width, target_height))
+            frame_rgb = cv2.cvtColor(frame_resized, cv2.COLOR_BGR2RGB)
+            frame_gray = cv2.cvtColor(frame_resized, cv2.COLOR_BGR2GRAY)
+            
+            # Convert to ASCII
+            ascii_lines = []
+            for y in range(target_height):
+                line = ""
+                last_color = None
+                
+                for x in range(target_width):
+                    brightness = frame_gray[y, x]
+                    char = self.char_map[brightness]
+                    r, g, b = frame_rgb[y, x]
+                    
+                    current_color = (r, g, b)
+                    if current_color != last_color:
+                        color_code = self.rgb_to_ansi(r, g, b)
+                        line += color_code
+                        last_color = current_color
+                    
+                    line += char
+                
+                line += self.reset_color()
+                ascii_lines.append(line)
+            
+            return '\n'.join(ascii_lines), target_width, target_height
+            
+        except Exception as e:
+            return f"Error: {e}", 0, 0
+    
+    def center_output(self, ascii_art, content_width, content_height):
+        """Center the ASCII art on screen"""
+        lines = ascii_art.split('\n')
+        vertical_padding = max(0, (self.terminal_height - content_height) // 2)
+        horizontal_padding = max(0, (self.terminal_width - content_width) // 2)
+        
+        centered_lines = []
+        for _ in range(vertical_padding):
+            centered_lines.append(" " * self.terminal_width)
+        
+        for line in lines:
+            padded_line = " " * horizontal_padding + line
+            centered_lines.append(padded_line)
+        
+        remaining_lines = self.terminal_height - len(centered_lines)
+        for _ in range(remaining_lines):
+            centered_lines.append(" " * self.terminal_width)
+        
+        return '\n'.join(centered_lines)
+    
+    def start_webcam(self, camera_index=0, fps=15):
+        """Start webcam ASCII capture"""
+        self.get_terminal_size()
+        
+        # Initialize webcam
+        cap = cv2.VideoCapture(camera_index)
+        
+        if not cap.isOpened():
+            print(f"❌ Error: Could not access webcam (index {camera_index})")
+            print("Please check:")
+            print("  1. Webcam is connected and not in use by another app")
+            print("  2. Camera drivers are installed")
+            print("  3. Try different camera index: bini webcam --camera 1")
+            return False
+        
+        # Try to set camera resolution for better performance
+        cap.set(cv2.CAP_PROP_FRAME_WIDTH, 640)
+        cap.set(cv2.CAP_PROP_FRAME_HEIGHT, 480)
+        cap.set(cv2.CAP_PROP_FPS, fps)
+        
+        print(f"📹 Starting webcam ASCII capture...")
+        print(f"   Camera: {camera_index}")
+        print(f"   Target FPS: {fps}")
+        print(f"   Terminal size: {self.terminal_width}x{self.terminal_height}")
+        print("   Press 'q' to quit, 'c' to change camera, 'f' to toggle FPS info")
+        time.sleep(2)
+        
+        self.playing = True
+        frame_count = 0
+        show_info = True
+        start_time = time.time()
+        
+        try:
+            while self.playing:
+                ret, frame = cap.read()
+                if not ret:
+                    print("❌ Error: Could not read frame from webcam")
+                    break
+                
+                # Convert frame to ASCII
+                ascii_frame, width, height = self.frame_to_ascii(frame)
+                centered_frame = self.center_output(ascii_frame, width, height)
+                
+                self.clear_screen()
+                
+                # Display info if enabled
+                if show_info:
+                    current_time = time.time() - start_time
+                    current_fps = frame_count / current_time if current_time > 0 else 0
+                    
+                    info_line = (f"Webcam Live - Frame: {frame_count} | "
+                                f"FPS: {current_fps:.1f} | "
+                                f"Size: {width}x{height} | "
+                                f"Camera: {camera_index}")
+                    print(info_line)
+                    print("═" * self.terminal_width)
+                
+                # Display the centered ASCII art
+                print(centered_frame)
+                
+                if show_info:
+                    print("═" * self.terminal_width)
+                    print("Controls: [Q]uit [C]amera [F]PS info [S]ave frame")
+                
+                frame_count += 1
+                
+                # Input handling (non-blocking)
+                if msvcrt.kbhit():
+                    key = msvcrt.getch().decode('utf-8').lower()
+                    if key == 'q':
+                        break
+                    elif key == 'c':
+                        # Switch camera
+                        cap.release()
+                        camera_index = 1 - camera_index  # Toggle between 0 and 1
+                        cap = cv2.VideoCapture(camera_index)
+                        if not cap.isOpened():
+                            print(f"❌ Could not access camera {camera_index}, switching back...")
+                            camera_index = 1 - camera_index
+                            cap = cv2.VideoCapture(camera_index)
+                        frame_count = 0
+                        start_time = time.time()
+                    elif key == 'f':
+                        show_info = not show_info
+                    elif key == 's':
+                        # Save current frame as image
+                        filename = f"webcam_capture_{int(time.time())}.jpg"
+                        cv2.imwrite(filename, frame)
+                        print(f"💾 Frame saved as: {filename}")
+                        time.sleep(1)
+                
+                # Maintain timing
+                time.sleep(1.0 / fps)
+                
+        except KeyboardInterrupt:
+            print("\n🛑 Webcam capture interrupted by user")
+        except Exception as e:
+            print(f"❌ Error during webcam capture: {e}")
+        finally:
+            cap.release()
+            self.playing = False
+            
+            total_time = time.time() - start_time
+            average_fps = frame_count / total_time if total_time > 0 else 0
+            print(f"\n📊 Webcam session summary:")
+            print(f"   Frames processed: {frame_count}")
+            print(f"   Average FPS: {average_fps:.1f}")
+            print(f"   Duration: {total_time:.1f} seconds")
+        
+        return True
 class FullScreenColorImageDisplay:
     def __init__(self):
         self.chars = "@%#*+=-:. "
